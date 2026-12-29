@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-page="control" data-release="20261031.4">
+<html lang="ja" data-page="control" data-release="20261121.4">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -86,10 +86,10 @@ input[aria-invalid="true"]{outline:2px solid #b3261e}
 <label>大会名<input id="title" maxlength="120"></label>
 <label>HOME 正式名称（選手紹介用）<input id="homeName" maxlength="80"></label>
 <label>HOME 略称（スコアボード用）<input id="homeShortName" maxlength="20" placeholder="例：東京大"></label>
-<label>HOME 背景色<input id="homeColor" type="color" value="#187fc4"></label>
+<label>HOME 背景色・ポップアップ色<input id="homeColor" type="color" value="#187fc4"></label>
 <label>AWAY 正式名称（選手紹介用）<input id="awayName" maxlength="80"></label>
 <label>AWAY 略称（スコアボード用）<input id="awayShortName" maxlength="20" placeholder="例：東京大"></label>
-<label>AWAY 背景色<input id="awayColor" type="color" value="#f5d321"></label>
+<label>AWAY 差し色・ポップアップ色<input id="awayColor" type="color" value="#f5d321"></label>
 <h3>HOME 登録選手</h3>
 <div class="table-wrap"><table aria-label="HOME登録選手">
 <thead><tr><th class="number-cell">背番号</th><th>選手名</th><th class="role-cell">位置</th><th class="role-cell">先発／控え</th><th class="delete-cell">操作</th></tr></thead>
@@ -138,6 +138,11 @@ input[aria-invalid="true"]{outline:2px solid #b3261e}
 <p>ルームID：<span id="room"></span></p>
 <p class="note">操作画面は1つだけ使用してください。別の試合には別のルームIDを使用します。</p>
 </main>
+
+
+
+
+
 
 
 
