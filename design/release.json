@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "hashFormat": "utf8-lf-trim-end",
-  "release": "20261121.4",
+  "release": "20261121.5",
   "files": {
-    "control_design.html": "1d67ee83bb6da929c65acbc2302e6a288381e09384b381039124a5127d9e06ee",
-    "display_design.html": "eeb154582fc130c4bc733d8016f9878a1cd6700a0c363b45fa0a5dd3046b5900",
-    "design.js": "bad4c8f8c745256f41f4ae55267685e354ead7011e48bb1b93253e1b8b0995fa",
-    "roster_design.js": "2988951c6e81fef3a5da7a46a80e45ecfa81eac88d1fc1b9356612222521b43e"
+    "control_design.html": "941cdf27277f60e82c1b4923ca45176cc74b518dfdab86922aff688d1c4bde2e",
+    "display_design.html": "a0ae839a29d1c1afdbf02c98b2371d8fb520769c3fcde2ba7377366b41a9fd8f",
+    "design.js": "295fe1ef4e53cbdc0330eeee4d203f0e5a64a5bd360eb4f50d2e294d29819147",
+    "roster_design.js": "4daf3a985354c10c94fdce15bcc2b7f3b30e52d8849e32338a8b944c72056237"
   }
 }
