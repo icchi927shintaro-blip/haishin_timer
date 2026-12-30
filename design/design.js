@@ -24,7 +24,7 @@
   const fresh = () => ({
     version: 1, updatedAt: 0, source: '', scoreHome: 0, scoreAway: 0,
     clock: { baseMs: 0, startedAt: null, running: false, period: 1 },
-    registration: { title: '', home: { name: 'HOME', shortName: 'HOME', color: '#187fc4', players: [] }, away: { name: 'AWAY', shortName: 'AWAY', color: '#f5d321', players: [] } }
+    registration: { title: '', home: { name: 'HOME', shortName: 'HOME', color: '#3a99d6', players: [] }, away: { name: 'AWAY', shortName: 'AWAY', color: '#f5d321', players: [] } }
   });
   let state = null, active = false, connected = false, ready = false;
   let client, releaseLock;
@@ -121,13 +121,18 @@
     const linear = rgb.map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
     return linear[0]*0.2126+linear[1]*0.7152+linear[2]*0.0722>0.179?'#111111':'#ffffff';
   }
+  function teamColor(side) {
+    const color = state.registration[side].color;
+    // 保存済みの旧カラーは保持したまま、HOME表示は2種類の配色へ合わせる。
+    return side === 'home' ? (String(color).toLowerCase() === '#ffffff' ? '#ffffff' : '#3a99d6') : (color || '#f5d321');
+  }
   function paintTeams() {
     for (const side of ['home', 'away']) {
       const team = state.registration[side];
-      const color = team.color || (side === 'home' ? '#187fc4' : '#f5d321');
+      const color = teamColor(side);
       $('team-' + side + '-label').textContent = team.shortName || team.name;
       document.body.style.setProperty('--' + side + '-color', color);
-      document.body.style.setProperty('--' + side + '-text', contrastText(color));
+      document.body.style.setProperty('--' + side + '-text', side === 'home' ? (color === '#ffffff' ? '#000000' : '#ffffff') : contrastText(color));
     }
   }
 
@@ -142,8 +147,8 @@
     // 選手登録情報は公開ブローカーへ送信しない。
     const wire = { ...state, registration: {
       title: state.registration.title,
-      home: { name: state.registration.home.name, shortName: state.registration.home.shortName || state.registration.home.name.slice(0, 20), color: state.registration.home.color || '#187fc4', players: [] },
-      away: { name: state.registration.away.name, shortName: state.registration.away.shortName || state.registration.away.name.slice(0, 20), color: state.registration.away.color || '#f5d321', players: [] }
+      home: { name: state.registration.home.name, shortName: state.registration.home.shortName || state.registration.home.name.slice(0, 20), color: teamColor('home'), players: [] },
+      away: { name: state.registration.away.name, shortName: state.registration.away.shortName || state.registration.away.name.slice(0, 20), color: teamColor('away'), players: [] }
     } };
     client.publish(topic, JSON.stringify(wire), { qos: 1, retain: true }, error => {
       if (error) warn('送信を確認できません。接続を確認してください');
@@ -331,7 +336,7 @@
         if (![4000, 6000, 8000, 10000].includes(duration)) throw Error('表示時間が不正です');
         const kind = $('popup-type').value;
         if (!popupLabel(kind)) throw Error('表示内容が不正です');
-        Object.assign(event, { kind, expiresAt: now + duration, team: state.registration[$('popup-team').value].name, color: state.registration[$('popup-team').value].color || ($('popup-team').value === 'home' ? '#187fc4' : '#f5d321') });
+        Object.assign(event, { kind, expiresAt: now + duration, team: state.registration[$('popup-team').value].name, color: teamColor($('popup-team').value) });
         const playerData = p => ({ number: p.number, name: p.name, position: p.position || '' });
         if (kind === 'substitution') {
           const out = selectedPlayer('popup-out'), incoming = selectedPlayer('popup-in');
@@ -393,7 +398,7 @@
       hidePopup();
       if (event.kind !== 'hide') {
         const matchedTeam = ['home','away'].map(side=>state?.registration[side]).find(team=>team?.name === event.team);
-        const popupColor = event.color || matchedTeam?.color || '#187fc4';
+        const popupColor = event.color || matchedTeam?.color || '#3a99d6';
         $('popup').style.setProperty('--popup-color',popupColor);
         $('popup').style.setProperty('--popup-text',contrastText(popupColor));
         $('popup-type-label').textContent = popupLabel(event.kind);
@@ -430,3 +435,8 @@
   }
   window.AppLifecycle.started = true;
 })();
+
+
+
+
+
