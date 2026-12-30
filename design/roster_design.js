@@ -19,16 +19,17 @@
       const team = registration[side];
       if (!team || typeof team.name !== 'string' || !Array.isArray(team.players) || team.players.length > 100)
         throw Error('チーム情報または選手数が不正です');
-      result[side] = { name: team.name, shortName: team.shortName === undefined ? team.name.slice(0, 20) : team.shortName, color: side === 'home' ? (String(team.color).toLowerCase() === '#ffffff' ? '#ffffff' : '#3a99d6') : (team.color || '#f5d321'), players: team.players.map(player => {
+      result[side] = { name: team.name, shortName: team.shortName === undefined ? team.name.slice(0, 20) : team.shortName, color: side === 'home' ? (String(team.color).toLowerCase() === '#ffffff' ? '#ffffff' : '#3a99d6') : (team.color || '#f5d321'), ...(team.libraryTeamId === undefined ? {} : { libraryTeamId: team.libraryTeamId }), ...(team.lineup === undefined ? {} : { lineup: copy(team.lineup) }), players: team.players.map(player => {
         if (!player || !['string', 'number'].includes(typeof player.number) ||
             typeof player.name !== 'string' || typeof player.starter !== 'boolean')
           throw Error('選手情報の形式が不正です');
         return {
           id: typeof player.id === 'string' && player.id ? player.id : crypto.randomUUID(),
-          number: String(player.number), name: player.name, position: player.position === undefined ? '' : player.position, starter: player.starter
+          number: String(player.number), name: player.name, position: player.position === undefined ? '' : player.position, starter: player.starter, ...(player.profile === undefined ? {} : { profile: copy(player.profile) })
         };
       }) };
     }
+    for(const side of sides) window.LineupModel.validateTeam(result[side]);
     return result;
   }
 
@@ -37,6 +38,7 @@
     if (value.title.length > 120) errors.general.push('大会名は120文字以内です');
     for (const side of sides) {
       const team = value[side], numbers = new Map(), ids = new Set();
+      try { window.LineupModel.validateTeam(team); } catch(error) { errors.general.push(error.message); }
       if (typeof team.shortName !== 'string' || !team.shortName.trim() || team.shortName.length > 20) errors.general.push('チーム略称は1〜20文字で入力してください');
       if ((side === 'home' && !['#3a99d6', '#ffffff'].includes(team.color)) || !/^#[0-9a-f]{6}$/i.test(team.color)) errors.general.push('チームカラーが不正です');
       if (!team.name.trim() || team.name.length > 80) errors.general.push((side === 'home' ? 'HOME' : 'AWAY') + 'のチーム名を入力してください');
@@ -145,18 +147,19 @@
         remove.type = 'button'; remove.textContent = '削除';
         remove.setAttribute('aria-label', side + ' ' + (index + 1) + '行目を削除');
         remove.onclick = () => {
-          draft[side].players.splice(index, 1); draw(); persist();
+          draft[side].players.splice(index, 1); if(draft[side].lineup) window.LineupEditor.reconcile(draft[side]); draw(); persist();
         };
         deleteCell.append(remove);
         const change = () => {
           player.number = number.value; player.name = name.value;
           player.starter = role.value === 'true'; player.position = position.value;
-          persist(); markErrors();
+          if(draft[side].lineup) window.LineupEditor.reconcile(draft[side]);
+          role.value=String(player.starter); persist(); markErrors(); window.LineupEditor.render(draft);
         };
         number.oninput = change; name.oninput = change; role.onchange = change; position.onchange = change;
       });
     }
-    markErrors(); status();
+    markErrors(); status(); window.LineupEditor?.render(draft);
   }
 
   // Excelのタブ区切り・引用符・CRLFを扱う。
@@ -199,6 +202,7 @@
       return { id: crypto.randomUUID(), number: normalize(cells[0]), name: cells[1].trim(), position, starter };
     });
     const side = $('bulk-team').value, mode = $('bulk-mode').value;
+    if(side === 'home' && draft.home.libraryTeamId) throw Error('HOMEはDBから選択してください。手入力へ戻す場合は「旧方式に戻す」を押してください');
     const candidate = copy(draft);
     candidate[side].players = mode === 'replace' ? players : [...candidate[side].players, ...players];
     // 対象チームだけ検証。もう一方の編集中の空行は取り込みを妨げない。
@@ -267,6 +271,7 @@
           const next = bulkCandidate();
           if (next.mode === 'replace' && !confirm('対象チームの下書きを貼り付け内容で置き換えますか？')) return;
           draft[next.side].players = next.mode === 'replace' ? next.players : [...draft[next.side].players, ...next.players];
+          if(draft[next.side].lineup) window.LineupEditor.reconcile(draft[next.side]);
           draw(); persist(); invalidateBulk(); message('下書きへ取り込みました。確認して「登録を確定」を押してください');
         } catch (error) { message(error.message); }
       };
@@ -290,6 +295,14 @@
         } catch (error) { message(error.message); }
         event.target.value = '';
       };
+      window.LineupEditor.init({
+        get: () => copy(draft || confirmed),
+        set: next => {
+          const candidate = toDraft(next);
+          for(const side of sides) { if(candidate[side].players.length > 100) throw Error('選手は各チーム100名までです'); window.LineupModel.validateTeam(candidate[side]); }
+          draft = candidate; draw(); persist();
+        }
+      });
       if (draft) draw();
       if (broken) message('保存済みの下書きを読み込めません。確定済み名簿を表示します');
     },

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-page="display" data-release="20261121.5">
+<html lang="ja" data-page="display" data-release="20261121.6">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -117,6 +117,10 @@ body{position:relative;font-family:"Zen Kaku Gothic Antique","Yu Gothic",Meiryo,
   <figure id="popup-portrait" hidden aria-hidden="true"></figure>
  </div>
 </div>
+
+
+
+
 
 
 
@@ -268,7 +272,7 @@ body{position:relative;font-family:"Zen Kaku Gothic Antique","Yu Gothic",Meiryo,
       : ['scoreboard','team-home-label','popup-position-label','popup-in-position'];
     if (required.some(id=>!document.getElementById(id)))
       throw Error('HTMLの内容がこの版と一致しません。正しいファイルをアップロードしてください');
-    const files = control ? ['roster_design.js','design.js'] : ['design.js'];
+    const files = control ? ['lineup_design.js','roster_design.js','design.js'] : ['design.js'];
     // 全ファイルの検証が済むまでアプリを初期化しない。
     const sources = await Promise.all(files.map(file=>verifiedSource(file,latest)));
     backup(latest);

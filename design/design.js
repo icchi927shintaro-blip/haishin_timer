@@ -29,6 +29,22 @@
   let state = null, active = false, connected = false, ready = false;
   let client, releaseLock;
   const validText = (v, max) => typeof v === 'string' && v.length <= max;
+
+  function validateTeamExtras(team) {
+    if(team.libraryTeamId !== undefined && (!validText(team.libraryTeamId,80) || !team.libraryTeamId)) throw Error('DB参照が不正です');
+    for(const player of team.players) if(player.profile !== undefined) {
+      const p=player.profile;
+      if(!p || !validText(p.year,20) || !validText(p.highSchool,80) || !validText(p.statsLabel,100) || !validText(p.databaseUpdatedAt,40) || !Number.isInteger(p.goals) || p.goals<0 || p.goals>9999 || !(p.photoId===null || p.photoId===player.id)) throw Error('選手プロフィールが不正です');
+    }
+    const line=team.lineup;if(line===undefined)return;
+    if(!line || !['4-4-2','4-3-3','4-2-3-1','3-5-2','3-4-3','5-4-1'].includes(line.formation) || typeof line.custom!=='boolean' || !Array.isArray(line.slots) || line.slots.length!==11)throw Error('配置データが不正です');
+    const ids=new Set(),players=new Set();
+    for(const slot of line.slots) {
+      if(!slot || !validText(slot.id,30) || !slot.id || ids.has(slot.id) || !['GK','DF','MF','FW'].includes(slot.role) || ![slot.x,slot.y].every(n=>Number.isFinite(n)&&n>=0&&n<=100))throw Error('配置枠・座標が不正です');ids.add(slot.id);
+      if(slot.playerId!==null){if(!team.players.some(p=>p.id===slot.playerId)||players.has(slot.playerId))throw Error('配置選手の重複または参照が不正です');players.add(slot.playerId);}
+    }
+    if(team.players.some(p=>p.starter!==players.has(p.id)))throw Error('先発区分と配置が一致しません');
+  }
   function validate(s) {
     if (!s || s.version !== 1 || !Number.isSafeInteger(s.updatedAt) || s.updatedAt < 0 ||
       !validText(s.source, 80) || ![s.scoreHome, s.scoreAway].every(n => Number.isInteger(n) && n >= 0 && n <= 999))
@@ -54,6 +70,7 @@
           throw Error('選手ID・背番号の重複や、選手情報の形式を確認してください');
         ids.add(p.id); numbers.add(p.number);
       }
+      validateTeamExtras(t);
     }
   }
   const elapsed = s => s.clock.baseMs + (s.clock.running ? Math.max(0, Date.now() - s.clock.startedAt) : 0);
@@ -64,7 +81,7 @@
   function buttons() {
     if (!control) return;
     $('enable').disabled = !connected || !ready || active;
-    document.querySelectorAll('[data-action], [data-popup]').forEach(b => b.disabled = !connected || !ready || !active);
+    document.querySelectorAll('[data-action], [data-popup], [data-registration-shortcut]').forEach(b => b.disabled = !connected || !ready || !active);
     $('import').disabled = !connected || !active;
   }
   function registrationForm(force = false) {
@@ -268,7 +285,10 @@
       }
       // MQTTには選手情報がないため、このブラウザーの登録選手を維持。
       if (state) for (const side of ['home', 'away'])
-        next.registration[side].players = state.registration[side].players;
+        {
+          next.registration[side].players = state.registration[side].players;
+          for(const field of ['lineup','libraryTeamId']) if(state.registration[side][field] !== undefined) next.registration[side][field] = structuredClone(state.registration[side][field]);
+        }
       save(next); state = next; render(); registrationForm();
     } catch (error) { warn('受信データを利用できません：' + error.message); }
   });
