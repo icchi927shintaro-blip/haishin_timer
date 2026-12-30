@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-page="display" data-release="20261121.8">
+<html lang="ja" data-page="display" data-release="20261230.2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -21,11 +21,8 @@ body{position:relative;font-family:"Zen Kaku Gothic Antique","Yu Gothic",Meiryo,
 .team-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #team-home{position:relative;isolation:isolate;overflow:hidden;background:var(--home-color,#3a99d6);color:var(--home-text,#fff)}
 #team-home-label{position:relative;z-index:2}
-.home-edge-art{position:absolute;inset:0 70% 0 0;pointer-events:none;overflow:hidden;z-index:0}
-.home-edge-art i{position:absolute;inset:0;display:block}
-.home-edge-art .edge-light{background:#70b4dd;clip-path:polygon(0 0,35% 64%,0 42%)}
-.home-edge-art .edge-dark{background:#086aa8;clip-path:polygon(0 42%,35% 64%,100% 100%,0 100%)}
-.home-edge-art .edge-gold{background:#FABE00;clip-path:polygon(0 64%,100% 100%,0 100%)}
+.home-edge-art{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.home-edge-art .edge-gold{fill:#FABE00;background:#FABE00}
 #team-away{position:relative;isolation:isolate;box-sizing:border-box;background:var(--away-color,#f5d321);color:#fff}
 #team-away::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#101214,#292c2f);border-bottom-right-radius:14cqw 11cqw;z-index:-1}
 #team-away span{position:relative;z-index:1}
@@ -38,8 +35,9 @@ body{position:relative;font-family:"Zen Kaku Gothic Antique","Yu Gothic",Meiryo,
 #scoreboard-logo-slot{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;background:#303235;z-index:1}
 #scoreboard-logo{display:block;width:10.5cqw;height:8cqw;object-fit:contain}
 #scoreboard-logo[hidden]{display:none}
-#timer-wrapper{width:19.6875cqw;height:5.625cqw;margin:0 auto;background:#fff;color:#0e1920;display:flex;align-items:center;justify-content:center}
-#timer{font-family:"DIN 2014 Local","din-2014",Barlow,Arial,sans-serif;font-size:4.2cqw;font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
+#timer-wrapper{position:relative;width:25.6cqw;height:7.3cqw;margin:0 auto;background:#fff;color:#0e1920;display:flex;align-items:center;justify-content:center}
+#timer{font-family:"DIN 2014 Local","din-2014",Barlow,Arial,sans-serif;font-size:5.5cqw;font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
+#added-time{position:absolute;left:100%;top:0;height:100%;padding:0 1.8cqw;display:flex;align-items:center;background:#303235;color:#fff;white-space:nowrap;font:700 4.6cqw/1 "DIN 2014 Local","din-2014",Barlow,Arial,sans-serif;font-variant-numeric:tabular-nums}#added-time[hidden]{display:none}
 #timer-wrapper.stoppage{background:#d9eefa}
 #warning{position:absolute;top:140px;left:24px;background:#821d1d;color:white;padding:10px;font:16px sans-serif}
 #popup{--portrait-width:104px;position:absolute;right:clamp(16px,3.125vw,60px);bottom:clamp(16px,5.556vh,60px);width:min(480px,calc(100vw - 32px));box-sizing:border-box;padding:14px 20px 16px;background:var(--popup-color,#3a99d6);color:var(--popup-text,white);overflow:hidden;opacity:0;visibility:hidden;transform:translateX(12px);transition:opacity .18s ease-in,transform .18s ease-in,visibility .18s}
@@ -103,14 +101,14 @@ body.formation-on #popup{bottom:calc(clamp(140px,20vh,240px) + 7vh);z-index:30}
 </aside>
 <div id="scoreboard">
  <div id="score-strip">
-  <div id="team-home" class="team-name"><div class="home-edge-art" aria-hidden="true"><i class="edge-light"></i><i class="edge-dark"></i><i class="edge-gold"></i></div><span id="team-home-label">HOME</span></div>
+  <div id="team-home" class="team-name"><svg class="home-edge-art" viewBox="0 0 240 104" preserveAspectRatio="none" aria-hidden="true"><defs><pattern id="home-checks" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#258bc8"/><path d="M0 0H12V12H0ZM12 12H24V24H12Z" fill="#086aa8"/></pattern></defs><path d="M0 34L34.1325 84.915Q13.05 72.9 0 54Z" fill="#70b4dd"/><path d="M0 71Q20 97 65 104H0Z" fill="url(#home-checks)"/><path class="edge-gold" d="M0 54Q29 96 95 104H65Q20 97 0 71Z"/></svg><span id="team-home-label">HOME</span></div>
   <div id="score-home" class="score-number">-</div>
   <!-- 任意のロゴ画像を design/assets/center-logo.png に配置。画像の配色は加工しない。 -->
   <div id="scoreboard-logo-slot"><img id="scoreboard-logo" src="assets/center-logo.png" alt="" hidden onload="this.hidden=false" onerror="this.hidden=true"></div>
   <div id="score-away" class="score-number">-</div>
   <div id="team-away" class="team-name"><span id="team-away-label">AWAY</span></div>
  </div>
- <div id="timer-wrapper"><div id="timer">--:--</div></div>
+ <div id="timer-wrapper"><div id="timer">--:--</div><div id="added-time" hidden aria-label="アディショナルタイム"></div></div>
 </div>
 
 <div id="formation-overlay" role="status" aria-live="polite" aria-hidden="true" data-direction="left">
@@ -133,6 +131,10 @@ body.formation-on #popup{bottom:calc(clamp(140px,20vh,240px) + 7vh);z-index:30}
   <figure id="popup-portrait" hidden aria-hidden="true"></figure>
  </div>
 </div>
+
+
+
+
 
 
 

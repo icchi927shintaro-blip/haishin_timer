@@ -24,7 +24,7 @@
   const formationTopic='haishin-design/v1/'+room+'/formation',formationAckTopic='haishin-design/v1/'+room+'/formation-ack';
   const fresh = () => ({
     version: 1, updatedAt: 0, source: '', scoreHome: 0, scoreAway: 0,
-    clock: { baseMs: 0, startedAt: null, running: false, period: 1 },
+    clock: { baseMs: 0, startedAt: null, running: false, period: 1, addedMinutes: 0 },
     registration: { title: '', home: { name: 'HOME', shortName: 'HOME', color: '#3a99d6', players: [] }, away: { name: 'AWAY', shortName: 'AWAY', color: '#f5d321', players: [] } }
   });
   let state = null, active = false, connected = false, ready = false;
@@ -55,6 +55,7 @@
       typeof c.running !== 'boolean' || ![1, 2].includes(c.period) ||
       !(c.startedAt === null || (Number.isFinite(c.startedAt) && c.startedAt >= 0)) ||
       (c.running && c.startedAt === null)) throw Error('時計データが不正です');
+    if (c.addedMinutes !== undefined && (!Number.isInteger(c.addedMinutes) || c.addedMinutes < 0 || c.addedMinutes > 30)) throw Error('アディショナルタイムは0〜30分の整数で指定してください');
     const r = s.registration;
     if (!r || !validText(r.title, 120)) throw Error('大会名が不正です');
     for (const side of ['home', 'away']) {
@@ -122,6 +123,9 @@
     if (!state) return;
     const ms = elapsed(state);
     $('timer').textContent = timeText(ms);
+    const added=state.clock.addedMinutes || 0;
+    if(control) $('added-time-status').textContent=added ? '配信表示：＋' + added + '分' : '配信表示：非表示';
+    else { $('added-time').textContent=added ? '+' + added : ''; $('added-time').hidden=!added; }
     if (control) {
       $('score').textContent = state.scoreHome + ' - ' + state.scoreAway;
       $('teams').textContent = state.registration.home.name + ' / ' + state.registration.away.name;
@@ -229,9 +233,15 @@
         if (action === 'start' && !c.running) { c.startedAt = Date.now(); c.running = true; }
         if (action === 'stop') { c.baseMs = elapsed(s); c.running = false; c.startedAt = null; }
         if (action === 'time') {
-          c.baseMs = Number(button.dataset.seconds) * 1000; c.period = Number(button.dataset.period);
+          c.baseMs = Number(button.dataset.seconds) * 1000; c.period = Number(button.dataset.period); c.addedMinutes = 0;
           c.startedAt = c.running ? Date.now() : null;
         }
+        if (action === 'added-time') {
+          const input=$('added-time-minutes');
+          if (!input.value.trim() || !input.checkValidity()) throw Error('アディショナルタイムは1〜30分の整数で入力してください');
+          c.addedMinutes=Number(input.value);
+        }
+        if (action === 'added-time-hide') c.addedMinutes=0;
         if (action === 'score') {
           const field = button.dataset.team === 'home' ? 'scoreHome' : 'scoreAway';
           s[field] = Math.max(0, Math.min(999, s[field] + Number(button.dataset.delta)));
