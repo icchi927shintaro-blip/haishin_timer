@@ -8,7 +8,7 @@
   const normalize = value => String(value).normalize('NFKC').trim();
   const empty = () => ({
     title: '',
-    home: { name: 'HOME', shortName: 'HOME', color: '#187fc4', players: [] },
+    home: { name: 'HOME', shortName: 'HOME', color: '#3a99d6', players: [] },
     away: { name: 'AWAY', shortName: 'AWAY', color: '#f5d321', players: [] }
   });
 
@@ -19,7 +19,7 @@
       const team = registration[side];
       if (!team || typeof team.name !== 'string' || !Array.isArray(team.players) || team.players.length > 100)
         throw Error('チーム情報または選手数が不正です');
-      result[side] = { name: team.name, shortName: team.shortName === undefined ? team.name.slice(0, 20) : team.shortName, color: team.color || (side === 'home' ? '#187fc4' : '#f5d321'), players: team.players.map(player => {
+      result[side] = { name: team.name, shortName: team.shortName === undefined ? team.name.slice(0, 20) : team.shortName, color: side === 'home' ? (String(team.color).toLowerCase() === '#ffffff' ? '#ffffff' : '#3a99d6') : (team.color || '#f5d321'), players: team.players.map(player => {
         if (!player || !['string', 'number'].includes(typeof player.number) ||
             typeof player.name !== 'string' || typeof player.starter !== 'boolean')
           throw Error('選手情報の形式が不正です');
@@ -38,7 +38,7 @@
     for (const side of sides) {
       const team = value[side], numbers = new Map(), ids = new Set();
       if (typeof team.shortName !== 'string' || !team.shortName.trim() || team.shortName.length > 20) errors.general.push('チーム略称は1〜20文字で入力してください');
-      if (!/^#[0-9a-f]{6}$/i.test(team.color)) errors.general.push('チームカラーが不正です');
+      if ((side === 'home' && !['#3a99d6', '#ffffff'].includes(team.color)) || !/^#[0-9a-f]{6}$/i.test(team.color)) errors.general.push('チームカラーが不正です');
       if (!team.name.trim() || team.name.length > 80) errors.general.push((side === 'home' ? 'HOME' : 'AWAY') + 'のチーム名を入力してください');
       if (team.players.length > 100) errors.general.push('選手は各チーム100名までです');
       team.players.forEach((player, index) => {
@@ -315,3 +315,4 @@
     }
   };
 })();
+
