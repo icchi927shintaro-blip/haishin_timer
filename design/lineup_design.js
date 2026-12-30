@@ -38,7 +38,7 @@
   if(team.players.some(p=>p.starter!==players.has(p.id)))throw Error('先発区分とピッチの配置が一致しません');
  }
  window.LineupModel={blank,current,derive,reconcile,sync,validateTeam};
- let api,side='home',slotId='r0p0',library=null,loading=false,lastPhotoUrl,photoRequest=0,drag=null;
+ let api,side='home',slotId='r0p0',library=null,loading=false,lastPhotoUrl,photoRequest=0;
  const note=(text,error=false)=>{if($('lineup-status')){$('lineup-status').textContent=text;$('lineup-status').className=error?'error':'note';}};
  function draft(){return api.get();}
  function apply(next,text){api.set(next);if(text)note(text);}
@@ -74,13 +74,16 @@
  async function showProfile(team,slot){const token=++photoRequest;if(lastPhotoUrl){URL.revokeObjectURL(lastPhotoUrl);lastPhotoUrl=null;}$('lineup-photo').hidden=true;$('lineup-photo').removeAttribute('src');const p=team.players.find(p=>p.id===slot?.playerId);if(!p){$('lineup-profile').textContent='この枠に割り当てる選手を選択してください';return;}
   const q=p.profile;$('lineup-profile').textContent=p.name+'　'+(q?[q.year||'学年未登録',q.highSchool||'出身高校未登録',q.goals+'ゴール'+(q.statsLabel?'（'+q.statsLabel+'）':'')].join(' / '):'追加情報なし（試合操作画面で登録した選手）');
   if(!q?.photoId)return;try{const db=await openLibrary();const blob=await new Promise((resolve,reject)=>{const tx=db.transaction('photos'),r=tx.objectStore('photos').get(q.photoId);r.onsuccess=()=>resolve(r.result?.blob);r.onerror=()=>reject(r.error);tx.oncomplete=()=>db.close();tx.onabort=()=>db.close();});if(token!==photoRequest||!blob)return;lastPhotoUrl=URL.createObjectURL(blob);$('lineup-photo').src=lastPhotoUrl;$('lineup-photo').hidden=false;}catch{/* 保存済みプロフィールは画像の有無に関わらず維持する。 */}}
- function render(teamDraft){if(!api||!teamDraft)return;const team=teamDraft[side],line=current(team),players=candidates(team).slice().sort((a,b)=>Number(a.number)-Number(b.number));if(!line.slots.some(s=>s.id===slotId))slotId=line.slots[0].id;
+ function render(teamDraft){if(!api||!teamDraft)return;const team=teamDraft[side],line=current(team),players=candidates(team).slice().sort((a,b)=>Number(a.number)-Number(b.number));
+  // 登録用UIは標準配置に固定。旧バックアップの手動座標は保存データ内に保持する。
+  const standard=blank(line.formation).slots;line.slots.forEach((slot,index)=>{const position=standard.find(s=>s.id===slot.id)||standard[index];slot.x=position.x;slot.y=position.y;});
+  if(!line.slots.some(s=>s.id===slotId))slotId=line.slots[0].id;
   $('lineup-side').value=side;$('lineup-formation').value=line.formation;$('lineup-team-name').textContent=team.name+'　↑ 攻撃方向';
-  const assigned=line.slots.filter(s=>s.playerId).length;$('lineup-count').textContent='配置 '+assigned+' / 11名'+(line.custom?'・位置調整あり':'')+(team.lineup?'':'・旧名簿の先発から仮配置');
+  const assigned=line.slots.filter(s=>s.playerId).length;$('lineup-count').textContent='配置 '+assigned+' / 11名'+(team.lineup?'':'・旧名簿の先発から仮配置');
   $('lineup-pitch').replaceChildren();for(const slot of line.slots){const p=team.players.find(p=>p.id===slot.playerId),b=document.createElement('button');b.type='button';b.className='pitch-player'+(slot.id===slotId?' selected':'');b.dataset.slot=slot.id;if(line.slots.filter(s=>s.role===slot.role&&s.y===slot.y).length>=5)b.style.width='17%';b.style.left=slot.x+'%';b.style.top=slot.y+'%';b.setAttribute('aria-label',slot.role+' '+(p?p.number+' '+p.name:'未配置'));b.setAttribute('aria-pressed',String(slot.id===slotId));b.title=slot.role+' '+(p?p.number+' '+p.name:'未配置');
-   const role=document.createElement('small');role.textContent=slot.role;const number=document.createElement('strong');number.textContent=p?String(p.number):'＋';const name=document.createElement('span');name.textContent=p?p.name:'選手を選択';b.append(role,number,name);b.onclick=()=>{if(drag?.moved)return;slotId=slot.id;render(draft());};b.onpointerdown=e=>{if(e.button!==0||!team.lineup)return;drag={id:slot.id,x:e.clientX,y:e.clientY,moved:false};};$('lineup-pitch').append(b);
+   const role=document.createElement('small');role.textContent=slot.role;const number=document.createElement('strong');number.textContent=p?String(p.number):'＋';const name=document.createElement('span');name.textContent=p?p.name:'選手を選択';b.append(role,number,name);b.onclick=()=>{slotId=slot.id;render(draft());};$('lineup-pitch').append(b);
   }
-  const slot=line.slots.find(s=>s.id===slotId);$('lineup-slot-label').textContent=slot.role+'の選手';$('lineup-player').replaceChildren(new Option('未配置',''));for(const p of players){const source=team.players.some(x=>x.id===p.id);$('lineup-player').add(new Option((p.position||'未設定')+' / '+p.number+' / '+p.name+(!source&&side==='home'?'（DB）':''),p.id));}$('lineup-player').value=slot.playerId||'';$('lineup-x').value=slot.x;$('lineup-y').value=slot.y;showProfile(team,slot);
+  const slot=line.slots.find(s=>s.id===slotId);$('lineup-slot-label').textContent=slot.role+'の選手';$('lineup-player').replaceChildren(new Option('未配置',''));for(const p of players){const source=team.players.some(x=>x.id===p.id);$('lineup-player').add(new Option((p.position||'未設定')+' / '+p.number+' / '+p.name+(!source&&side==='home'?'（DB）':''),p.id));}$('lineup-player').value=slot.playerId||'';showProfile(team,slot);
   const linked=!!teamDraft.home.libraryTeamId;if(linked)$('home-manual-editor').open=false;$('home-add-manual').hidden=linked;document.querySelectorAll('#home-rows input,#home-rows select,#home-rows button').forEach(el=>el.disabled=linked);
   const opt=$('bulk-team').querySelector('option[value=home]');opt.disabled=linked;if(linked&&$('bulk-team').value==='home'){$('bulk-team').value='away';$('bulk-team').dispatchEvent(new Event('input',{bubbles:true}));}
   $('library-use').disabled=!libraryTeam();$('library-update').disabled=!linked||!library;$('library-unlink').disabled=!linked;
@@ -90,7 +93,6 @@
   const available=library?.players.filter(p=>p.teamId===home.libraryTeamId)||[];if(!available.length){host.textContent='DBを再読込するか、選手管理ページで選手を登録してください。試合に保存済みの選手と配置は保持しています。';return;}
   for(const p of available.slice().sort((a,b)=>a.number-b.number)){const selected=home.players.find(x=>x.id===p.id),label=document.createElement('label'),box=document.createElement('input');label.className='bench-choice';box.type='checkbox';box.dataset.bench=p.id;box.checked=!!selected;box.disabled=!!selected?.starter;box.onchange=()=>{try{const next=draft(),team=next.home;if(box.checked){if(!team.players.some(x=>x.id===p.id))team.players.push(hydrate(p));}else team.players=team.players.filter(x=>x.id!==p.id);apply(next,'控えメンバーを変更しました。「登録を確定」で反映します');}catch(e){note(e.message,true);render(draft());}};label.append(box,document.createTextNode((selected?.starter?'先発 ':'控え ')+(p.position||'—')+' / '+p.number+' / '+p.name));host.append(label);}
  }
- function changePosition(){try{const next=draft(),team=next[side];if(!team.lineup)team.lineup=derive(team);const slot=team.lineup.slots.find(s=>s.id===slotId),x=Number($('lineup-x').value),y=Number($('lineup-y').value);if(!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>100||y<0||y>100)throw Error('座標は0〜100で入力してください');slot.x=x;slot.y=y;team.lineup.custom=true;sync(team);apply(next,'選手の位置を調整しました。「登録を確定」で保存します');}catch(e){note(e.message,true);}}
  window.LineupEditor={
   init(callbacks){api=callbacks;
    $('library-refresh').onclick=loadLibrary;$('library-team').onchange=()=>render(draft());$('library-use').onclick=selectLibrary;$('library-update').onclick=refreshSelected;
@@ -99,10 +101,6 @@
    $('lineup-side').onchange=()=>{side=$('lineup-side').value;render(draft());};$('lineup-player').onchange=()=>assign($('lineup-player').value);
    $('lineup-formation').onchange=()=>{try{const next=draft(),team=next[side];team.lineup=derive(team,$('lineup-formation').value);sync(team);apply(next,'フォーメーションを変更しました。選手の配置を確認し、「登録を確定」で保存してください');}catch(e){note(e.message,true);}};
    $('lineup-clear').onclick=()=>{if(confirm('選択中チームのピッチ配置を外し、全員を控えにしますか？名簿からは削除しません。')){const next=draft(),team=next[side];team.lineup=blank(current(team).formation);sync(team);apply(next,'配置を解除しました');}};
-   $('lineup-x').onchange=changePosition;$('lineup-y').onchange=changePosition;
-   document.addEventListener('pointermove',e=>{if(!drag)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6)drag.moved=true;});
-   document.addEventListener('pointerup',e=>{const previous=drag;drag=null;if(!previous?.moved)return;const rect=$('lineup-pitch').getBoundingClientRect();if(!rect.width||!rect.height)return;const next=draft(),team=next[side],slot=team.lineup?.slots.find(s=>s.id===previous.id);if(!slot)return;slot.x=Math.max(12,Math.min(88,(e.clientX-rect.left)*100/rect.width));slot.y=Math.max(9,Math.min(91,(e.clientY-rect.top)*100/rect.height));team.lineup.custom=true;slotId=slot.id;apply(next,'ドラッグした位置を下書きに反映しました');});
-   document.addEventListener('pointercancel',()=>{drag=null;});
    window.addEventListener('pagehide',()=>{if(lastPhotoUrl)URL.revokeObjectURL(lastPhotoUrl);});
    // 初回の読込は参照のみ。HOME名簿を変更するには明示的に「HOMEに使用」を押す。
    loadLibrary();
