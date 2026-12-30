@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ja" data-page="display" data-release="20261121.7">
+<html lang="ja" data-page="display" data-release="20261121.8">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -81,6 +81,16 @@ body{position:relative;font-family:"Zen Kaku Gothic Antique","Yu Gothic",Meiryo,
  #popup[data-kind="goal"].has-portrait{--portrait-width:80px}
 }
 @media(prefers-reduced-motion:reduce){#popup,#popup.visible{transition:none;transform:none}}
+
+#formation-overlay{position:absolute;left:3%;right:3%;bottom:3%;height:clamp(140px,20vh,240px);container-type:inline-size;pointer-events:none;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .25s,transform .25s,visibility .25s;z-index:20}
+#formation-overlay.visible{opacity:1;visibility:visible;transform:translateY(0)}
+.formation-field{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.formation-field .turf{fill:rgba(17,83,46,.62)}.formation-field .line{fill:none;stroke:rgba(255,255,255,.64);stroke-width:1.6;vector-effect:non-scaling-stroke}.formation-field .goal{fill:rgba(255,255,255,.08);stroke:rgba(255,255,255,.62);stroke-width:1.2}.formation-field .net{stroke:rgba(255,255,255,.22);stroke-width:.6}
+#formation-overlay[data-direction=right] .formation-field{transform:scaleX(-1)}#formation-players{position:absolute;inset:0}
+.formation-player{position:absolute;transform:translate(-50%,-50%);box-sizing:border-box;display:flex;align-items:center;gap:.35cqw;min-width:0;padding:min(.12cqw,2px) .4cqw min(.12cqw,2px) 0;background:rgba(255,255,255,.94);color:#151d22;box-shadow:0 1px 3px #0005;border-radius:3px;font-size:clamp(11px,min(1.2cqw,2vh),24px);font-weight:700;line-height:1.18;white-space:nowrap}
+.formation-position{align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:1.7em;padding:.1em .15em;font:700 .68em/1 Inter,Arial,sans-serif;color:#fff;border-radius:3px 0 0 3px}.formation-position.gk{background:#62686e}.formation-position.df{background:#516dcc}.formation-position.mf{background:#b94b56}.formation-position.fw{background:#ead35a;color:#1b242b}.formation-name{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}.formation-year{font-size:.64em;flex-shrink:0;max-width:36%;overflow:hidden;text-overflow:ellipsis}
+.formation-team-bar{position:absolute;right:0;bottom:0;max-width:40%;padding:.25cqw 1.3cqw;background:rgba(255,255,255,.94);color:#15222a;display:flex;gap:1cqw;align-items:center;box-shadow:0 1px 3px #0005;font-size:clamp(12px,1.35cqw,24px);font-weight:700;white-space:nowrap}.formation-team-bar span{overflow:hidden;text-overflow:ellipsis}#formation-arrow{color:#ba941b;flex-shrink:0}
+body.formation-on #popup{bottom:calc(clamp(140px,20vh,240px) + 7vh);z-index:30}
+@media(prefers-reduced-motion:reduce){#formation-overlay{transition:none;transform:none}}
 </style>
 </head>
 <body>
@@ -102,6 +112,12 @@ body{position:relative;font-family:"Zen Kaku Gothic Antique","Yu Gothic",Meiryo,
  </div>
  <div id="timer-wrapper"><div id="timer">--:--</div></div>
 </div>
+
+<div id="formation-overlay" role="status" aria-live="polite" aria-hidden="true" data-direction="left">
+<svg class="formation-field" viewBox="0 0 1000 160" preserveAspectRatio="none" aria-hidden="true"><polygon class="turf" points="8,140 50,8 950,8 992,140"/><path class="line" d="M8 140L50 8H950L992 140ZM500 8V140M28 82H145L156 140M967 61H856L843 140M43 30H95L87 91H24M951 30H903L913 92H977"/><ellipse class="line" cx="500" cy="76" rx="57" ry="29"/><path class="goal" d="M942 18L976 18L990 72L950 72ZM942 18L940 0H972L976 18M972 0L990 72"/><path class="net" d="M948 1L958 72M957 1L968 72M966 1L978 72M943 10H974M945 24H978M947 40H982M949 56H987"/></svg>
+<div id="formation-players"></div><div class="formation-team-bar"><span id="formation-arrow"></span><span id="formation-team-title"></span></div>
+</div>
+
 <div id="warning" hidden></div>
 <div id="popup" role="status" aria-live="polite" aria-hidden="true">
  <div class="popup-layout">
@@ -117,6 +133,9 @@ body{position:relative;font-family:"Zen Kaku Gothic Antique","Yu Gothic",Meiryo,
   <figure id="popup-portrait" hidden aria-hidden="true"></figure>
  </div>
 </div>
+
+
+
 
 
 
@@ -273,7 +292,7 @@ body{position:relative;font-family:"Zen Kaku Gothic Antique","Yu Gothic",Meiryo,
       : ['scoreboard','team-home-label','popup-position-label','popup-in-position'];
     if (required.some(id=>!document.getElementById(id)))
       throw Error('HTMLの内容がこの版と一致しません。正しいファイルをアップロードしてください');
-    const files = control ? ['lineup_design.js','roster_design.js','design.js'] : ['design.js'];
+    const files = control ? ['formation_design.js','lineup_design.js','roster_design.js','design.js'] : ['formation_design.js','design.js'];
     // 全ファイルの検証が済むまでアプリを初期化しない。
     const sources = await Promise.all(files.map(file=>verifiedSource(file,latest)));
     backup(latest);

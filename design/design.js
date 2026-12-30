@@ -21,6 +21,7 @@
   const topic = 'haishin-design/v1/' + room + '/state';
   const popupTopic = 'haishin-design/v1/' + room + '/popup';
   const ackTopic = 'haishin-design/v1/' + room + '/popup-ack';
+  const formationTopic='haishin-design/v1/'+room+'/formation',formationAckTopic='haishin-design/v1/'+room+'/formation-ack';
   const fresh = () => ({
     version: 1, updatedAt: 0, source: '', scoreHome: 0, scoreAway: 0,
     clock: { baseMs: 0, startedAt: null, running: false, period: 1 },
@@ -63,6 +64,7 @@
       if (!t || !validText(t.name, 80) || !t.name.trim() || !Array.isArray(t.players) || t.players.length > 100)
         throw Error('チーム情報が不正です');
       for (const p of t.players) {
+        if(p && p.year !== undefined && !validText(p.year,20)) throw Error('学年は20文字以内です');
         if (p && p.position !== undefined && !['', 'FW', 'MF', 'DF', 'GK'].includes(p.position)) throw Error('ポジションが不正です');
         if (!p || !validText(p.id, 80) || !p.id.trim() || ids.has(p.id) ||
           !validText(p.name, 80) || !p.name.trim() || !Number.isInteger(p.number) ||
@@ -81,7 +83,7 @@
   function buttons() {
     if (!control) return;
     $('enable').disabled = !connected || !ready || active;
-    document.querySelectorAll('[data-action], [data-popup], [data-registration-shortcut]').forEach(b => b.disabled = !connected || !ready || !active);
+    document.querySelectorAll('[data-action], [data-popup], [data-registration-shortcut], [data-formation-action]').forEach(b => b.disabled = !connected || !ready || !active);
     $('import').disabled = !connected || !active;
   }
   function registrationForm(force = false) {
@@ -175,7 +177,7 @@
     validate(next);
     next.updatedAt = Math.max(Date.now(), (state?.updatedAt || 0) + 1);
     next.source = source;
-    save(next); state = next; render(); publish();
+    save(next); state = next; render(); publish(); window.FormationBroadcast?.refresh();
   }
   window.AppLifecycle = {
     started:false, error:null,
@@ -266,8 +268,9 @@
     reconnectPeriod: 1000, connectTimeout: 10000, keepalive: 15,
     clean: true, queueQoSZero: false, clientId: 'hp-' + source
   });
+  window.FormationBroadcast.init({control,topic:formationTopic,ackTopic:formationAckTopic,getState:()=>state,hasChanges:()=>window.RosterEditor?.hasChanges(),canSend:()=>active&&connected&&ready&&client.connected,send:(topic,event,done)=>client.publish(topic,JSON.stringify(event),{qos:0,retain:false},done)});
   client.on('connect', () => {
-    client.subscribe([topic, popupTopic, ackTopic], { qos: 1 }, error => {
+    client.subscribe([topic, popupTopic, ackTopic, formationTopic, formationAckTopic], { qos: 1 }, error => {
       if (error || !client.connected) { warn('試合データの受信を開始できません'); return; }
       connected = true;
       if (control) $('status').textContent = '通信サーバー接続済み（OBSの接続確認ではありません）';
@@ -275,6 +278,7 @@
     });
   });
   client.on('message', (t, message) => {
+    if(t===formationTopic||t===formationAckTopic){window.FormationBroadcast.receive(t,message);return;}
     if (t === popupTopic || t === ackTopic) { receivePopup(t, message); return; }
     if (t !== topic || message.length > 100000) return;
     try {
@@ -303,7 +307,7 @@
   setInterval(render, 100);
 
   // 一時表示は試合状態と分離。retainせず、再接続時にも再生しない。
-  let popupTimer, ackTimer, pendingPopup = null, latestPopupAt = 0, lastSentAt = 0;
+  let popupTimer, ackTimer, pendingPopup = null, latestPopupAt = 0, lastSentAt = 0,lastPopupId='',popupPostscript='';
   const seenPopups = new Set();
 
   function popupLabel(kind) {
@@ -344,8 +348,22 @@
     $('popup').classList.remove('visible');
     $('popup').setAttribute('aria-hidden', 'true');
   }
+  function prepareSubstitution(side,outId,inId) {
+    const team=state.registration[side],line=team.lineup;if(!line)return {side,outId,inId,slotId:null};
+    const slot=line.slots.find(s=>s.playerId===outId);if(!slot)throw Error('OUT選手が現在の配置にいません');if(line.slots.some(s=>s.playerId===inId))throw Error('IN選手は既に配置されています。控え選手を選択してください');return {side,outId,inId,slotId:slot.id};
+  }
+  function completeSubstitution(change) {
+    if(!active)throw Error('操作権が変わったため配置は更新していません');
+    const team=state.registration[change.side];if(!team.lineup)return '（配置未登録のため、配置の更新はありません）';
+    const next=structuredClone(state),target=next.registration[change.side],slot=target.lineup.slots.find(s=>s.playerId===change.outId);
+    if(!slot){if(change.slotId&&target.lineup.slots.some(s=>s.id===change.slotId&&s.playerId===change.inId))return '（配置は反映済み）';throw Error('送信中に配置が変わりました。配置を確認してください');}
+    if(target.lineup.slots.some(s=>s.playerId===change.inId))throw Error('IN選手が既に配置されています');if(!target.players.some(p=>p.id===change.inId))throw Error('IN選手が現在の名簿にいません');
+    slot.playerId=change.inId;const ids=new Set(target.lineup.slots.map(s=>s.playerId).filter(Boolean));target.players.forEach(p=>p.starter=ids.has(p.id));commit(next);
+    const merged=window.RosterEditor.applySubstitution(change.side,change.outId,change.inId,state.registration);drawPlayerList();return merged?'（配置も交代しました）':'（確定済み配置は交代済み。編集中の下書きを確認してください）';
+  }
   function sendPopup(hide = false) {
     if (!active || !connected || !ready || !client.connected) return;
+    let substitution=null;
     try {
       const now = Math.max(Date.now(), lastSentAt + 1);
       lastSentAt = now;
@@ -362,6 +380,7 @@
           const out = selectedPlayer('popup-out'), incoming = selectedPlayer('popup-in');
           if (!out || !incoming) throw Error('OUTまたはINの背番号が確定済み名簿にありません');
           if (out.number === incoming.number) throw Error('OUTとINには別の選手を指定してください');
+          substitution=prepareSubstitution($('popup-team').value,out.id,incoming.id);
           event.outPlayer = playerData(out); event.inPlayer = playerData(incoming);
         } else {
           const player = selectedPlayer();
@@ -370,13 +389,14 @@
         }
       }
       clearTimeout(ackTimer);
-      pendingPopup = event.id;
+      pendingPopup = event.id; lastPopupId=event.id;popupPostscript='';
       $('popup-status').textContent = '送信中…';
       // QoS 0 + queueQoSZero:falseで、切断中の演出を後から送らない。
       client.publish(popupTopic, JSON.stringify(event), { qos: 0, retain: false }, error => {
-        if (pendingPopup !== event.id) return;
-        if (error) { $('popup-status').textContent = '送信できませんでした。接続を確認してください'; return; }
-        $('popup-status').textContent = '送信しました。表示画面の受信を確認中…';
+        let suffix='';if(!error&&substitution){try{suffix=completeSubstitution(substitution);}catch(e){suffix='（交代表示は送信しましたが、配置を更新できません：'+e.message+'）';}}
+        if(lastPopupId!==event.id)return;popupPostscript=suffix;
+        if (error) { clearTimeout(ackTimer);pendingPopup=null;$('popup-status').textContent = '送信できませんでした。接続を確認してください'; return; }
+        $('popup-status').textContent = (pendingPopup===event.id?'送信しました。表示画面の受信を確認中…':'表示画面の受信を確認しました')+suffix;
       });
       ackTimer = setTimeout(() => {
         if (pendingPopup === event.id) $('popup-status').textContent = '表示画面の受信を確認できません。同じルームのOBS表示を開いてください';
@@ -392,7 +412,7 @@
       if (t === ackTopic) {
         if (control && event?.id === pendingPopup) {
           clearTimeout(ackTimer); pendingPopup = null;
-          $('popup-status').textContent = '表示画面の受信を確認しました';
+          $('popup-status').textContent = '表示画面の受信を確認しました'+popupPostscript;
         }
         return;
       }

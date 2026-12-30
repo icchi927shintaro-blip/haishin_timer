@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="ja" data-page="control" data-release="20261121.7">
+<html lang="ja" data-page="control" data-release="20261121.8">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>試合操作 / 新デザイン</title>
 <style>
 body{font-family:sans-serif;background:#f0f0f0;margin:0;padding:16px;color:#182a3a}
-main{max-width:760px;margin:auto;background:white;border-radius:12px;padding:24px}
+main{max-width:1180px;margin:auto;background:white;border-radius:12px;padding:24px}
 h1{text-align:center;font-size:24px}h2{font-size:20px}h3{font-size:18px}
 #timer{text-align:center;font:64px Impact,sans-serif}
 #score{text-align:center;font:48px Impact,sans-serif;margin:12px}
@@ -31,6 +31,8 @@ input[aria-invalid="true"]{outline:2px solid #b3261e}
 #bulk-preview{white-space:pre-wrap;background:#eef6fc;padding:12px;max-height:240px;overflow:auto}
 
 .lineup-card{background:#f4f8fb;border:1px solid #cadbe7;border-radius:8px;padding:16px;margin:16px 0}.lineup-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(190px,.9fr);gap:18px}.lineup-pitch{position:relative;aspect-ratio:.8;background:repeating-linear-gradient(0deg,#25734c 0 12.5%,#2b7c52 12.5% 25%);border:2px solid #c0dfc9;border-radius:3px;overflow:hidden;isolation:isolate}.lineup-pitch::before{content:"";position:absolute;inset:5%;border:1px solid #ffffff6b;z-index:-1}.lineup-pitch::after{content:"";position:absolute;left:5%;right:5%;top:50%;border-top:1px solid #ffffff6b;z-index:-1}.pitch-player{box-sizing:border-box;position:absolute;transform:translate(-50%,-50%);width:19%;padding:3px 2px;background:#fff;color:#123c56;border:2px solid transparent;border-radius:5px;box-shadow:0 2px 4px #0003;touch-action:manipulation;line-height:1.1;cursor:pointer}.pitch-player.selected{border-color:#FABE00;background:#fff9d9}.pitch-player small{display:block;font-size:9px;color:#557181}.pitch-player strong{display:block;font-size:20px}.pitch-player span{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}.lineup-controls label{font-size:13px}.lineup-controls input{margin-top:4px}.lineup-controls .row{gap:12px}.lineup-controls .row label{flex:1;min-width:0}.lineup-photo{max-width:110px;height:140px;object-fit:contain;background:#e4edf3}#lineup-profile{font-size:13px;overflow-wrap:anywhere}.bench-list{max-height:220px;overflow:auto;border:1px solid #ccdae3;padding:8px;background:#fff}.bench-choice{display:flex;align-items:center;gap:8px;font-size:13px;margin:7px 0}.bench-choice input{width:auto}.library-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.library-buttons button{padding:9px;font-size:13px}#lineup-count{font-size:14px;font-weight:bold}#library-notice{font-size:13px;overflow-wrap:anywhere}.lineup-card summary{cursor:pointer}.lineup-team{text-align:center;color:#fff;background:#215d40;padding:7px;font-size:13px}.lineup-help{font-size:12px;color:#526a7b;line-height:1.7}@media(max-width:620px){.lineup-layout{grid-template-columns:minmax(0,1fr)}.lineup-pitch{max-width:420px;width:100%;margin:auto}.lineup-card{padding:10px}.pitch-player strong{font-size:18px}.pitch-player span{font-size:9px}}
+
+.lineup-two-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:20px}.lineup-team-card{min-width:0;padding:10px;border:2px solid #ccdae3;border-radius:6px;background:#fff}.lineup-team-card.editing{border-color:#187fc4}.lineup-team-card h3{font-size:16px;margin:0 0 6px}.lineup-team-card p{font-size:13px;margin:0 0 8px}.lineup-pitch{aspect-ratio:1/1.04}.pitch-player[draggable=true]{cursor:grab}.pitch-player.drop-target{border-color:#fabe00;box-shadow:0 0 0 3px #fabe0080}.lineup-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:16px;align-items:start}.formation-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}#current-lineup-state{font-weight:bold}.formation-player-note{font-size:13px}@media(max-width:900px){.lineup-two-grid{grid-template-columns:minmax(0,1fr)}.lineup-editor{grid-template-columns:minmax(0,1fr)}.formation-tools{grid-template-columns:minmax(0,1fr)}.lineup-pitch{max-width:520px;margin:auto}.lineup-team-card{padding:8px}}
 </style>
 </head>
 <body>
@@ -76,7 +78,21 @@ input[aria-invalid="true"]{outline:2px solid #b3261e}
 <p id="popup-preview" aria-live="polite">名簿登録後に背番号を入力してください</p>
 <div class="row"><button id="popup-send" data-popup disabled>選手情報を表示</button><button id="popup-hide" data-popup disabled>表示を消す</button></div>
 <p id="popup-status" role="status"></p>
-<p class="note">得点数は変わりません。スコアは上の＋1で操作してください。選手は確定済みの名簿から呼び出します。</p>
+<p class="note">得点数は変わりません。スコアは上の＋1で操作してください。選手は確定済みの名簿から呼び出します。交代を送信すると、登録済みの配置も更新します。</p>
+</section>
+
+
+<section class="lineup-card" id="lineup-registration">
+<h2>現在のフォーメーション</h2><p id="current-lineup-state" class="note"></p>
+<div class="formation-tools"><label>表示するチーム<select id="formation-team"><option value="home">HOME</option><option value="away">AWAY</option></select></label><label>配信図の攻撃方向<select id="formation-direction"><option value="left">← 左向き</option><option value="right">右向き →</option></select></label><label>表示時間<select id="formation-duration"><option value="10000">10秒</option><option value="15000" selected>15秒</option><option value="30000">30秒</option><option value="60000">60秒</option></select></label></div>
+<div class="row"><button id="formation-show" type="button" data-formation-action disabled>フォーメーションを表示</button><button id="formation-hide" type="button" data-formation-action disabled>フォーメーションを消す</button></div><p id="formation-status" class="note" role="status"></p><p class="note">確定済みの配置を配信画面の下部へ表示します。名簿・配置の編集後は先に「登録を確定」を押してください。</p>
+<div class="lineup-two-grid"><div id="lineup-home-card" class="lineup-team-card"><h3 id="lineup-home-name"></h3><p id="lineup-home-count"></p><div id="lineup-pitch" class="lineup-pitch" aria-label="HOMEの配置"></div></div><div id="lineup-away-card" class="lineup-team-card"><h3 id="lineup-away-name"></h3><p id="lineup-away-count"></p><div id="lineup-away-pitch" class="lineup-pitch" aria-label="AWAYの配置"></div></div></div>
+<div class="row"><label>編集中のチーム<select id="lineup-side"><option value="home">HOME</option><option value="away">AWAY</option></select></label><label>フォーメーション<select id="lineup-formation"><option>4-4-2</option><option>4-3-3</option><option>4-2-3-1</option><option>3-5-2</option><option>3-4-3</option><option>5-4-1</option></select></label></div><p id="lineup-count"></p>
+<div class="lineup-editor"><label><span id="lineup-slot-label">枠の選手</span><select id="lineup-player"></select></label><div><p id="lineup-profile"></p><img id="lineup-photo" class="lineup-photo" alt="DBから取得した写真" hidden></div><button id="lineup-clear" type="button">編集中チームの配置を外す</button></div>
+<p class="lineup-help">枠をクリックして選手を選べます。同じチーム内で選手をドラッグして別の枠へ落とすと、枠の選手を入れ替えます。自由な座標移動はしません。</p>
+<div class="row"><button id="lineup-confirm" type="button" data-registration-shortcut disabled>登録を確定</button></div><p id="lineup-status" class="note" role="status"></p>
+<p class="note">交代ポップアップを送信すると、確定済み配置のOUT選手をIN選手へ自動で差し替えます。IN選手は先に控えとして名簿へ登録してください。</p>
+<details open><summary>HOME：選手DB・控えメンバーの設定</summary><p><a href="../players/" target="_blank" rel="noopener">選手データベース管理を開く</a></p><label>使用するDBチーム<select id="library-team"><option value="">読み込み中…</option></select></label><div class="library-buttons"><button id="library-refresh" type="button">DBを再読込</button><button id="library-use" type="button" disabled>このチームをHOMEに使用</button><button id="library-update" type="button" disabled>選択済み選手をDBから更新</button><button id="library-unlink" type="button" disabled>旧方式に戻す</button></div><p id="library-notice" role="status"></p><details><summary>HOMEの控えメンバーを選ぶ</summary><div id="library-bench" class="bench-list"></div></details></details>
 </section>
 
 <details open><summary>確定済み選手一覧</summary><div id="confirmed-player-list"></div></details>
@@ -94,27 +110,14 @@ input[aria-invalid="true"]{outline:2px solid #b3261e}
 <label>AWAY 略称（スコアボード用）<input id="awayShortName" maxlength="20" placeholder="例：東京大"></label>
 <label>AWAY 差し色・ポップアップ色<input id="awayColor" type="color" value="#f5d321"></label>
 
-<div class="lineup-card" id="lineup-registration">
-<h3>東大側（HOME）：選手データベースから選択</h3>
-<p><a href="../players/" target="_blank" rel="noopener">選手データベース管理を開く</a></p>
-<label>使用するDBチーム<select id="library-team"><option value="">読み込み中…</option></select></label>
-<div class="library-buttons"><button id="library-refresh" type="button">DBを再読込</button><button id="library-use" type="button" disabled>このチームをHOMEに使用</button><button id="library-update" type="button" disabled>選択済み選手をDBから更新</button><button id="library-unlink" type="button" disabled>旧方式に戻す</button></div>
-<p id="library-notice" role="status">同じPC・同じブラウザーの選手DBを参照します。読込だけでは試合名簿は変わりません。</p>
-<details><summary>HOMEの控えメンバーを選ぶ</summary><div id="library-bench" class="bench-list"></div></details>
-<h3>ピッチに先発選手を配置</h3>
-<div class="row"><label>対象チーム<select id="lineup-side"><option value="home">東大側（HOME）</option><option value="away">対戦相手（AWAY）</option></select></label><label>フォーメーション<select id="lineup-formation"><option>4-4-2</option><option>4-3-3</option><option>4-2-3-1</option><option>3-5-2</option><option>3-4-3</option><option>5-4-1</option></select></label></div>
-<p id="lineup-count"></p><div class="lineup-layout"><div><div class="lineup-team" id="lineup-team-name"></div><div id="lineup-pitch" class="lineup-pitch" aria-label="先発選手のピッチ配置"></div></div><div class="lineup-controls"><label><span id="lineup-slot-label">配置する選手</span><select id="lineup-player"></select></label><p id="lineup-profile"></p><img id="lineup-photo" class="lineup-photo" alt="DBから取得した選手写真" hidden><button id="lineup-clear" type="button">このチームの配置を外す</button><p class="lineup-help">枠を押して選手を選びます。配置済みの選手を選ぶと入れ替えます。登録用の枠はフォーメーションに合わせた固定配置です。相手側の選手は下の登録表で追加してください。</p></div></div>
-<div class="row"><button id="lineup-confirm" type="button" data-registration-shortcut disabled>登録を確定</button></div><p id="lineup-status" class="note" role="status"></p>
-<p class="note">変更は下書き保存されます。最後に「登録を確定」を押してください。11名未満でも保存できますが、試合前に配置人数を確認してください。交代ポップアップだけでは配置は変わりません。交代後は枠の選手を差し替えて確定してください。</p>
-</div>
 <details id="home-manual-editor" open><summary>HOMEの旧名簿・手入力（互換用）</summary><h3>HOME 登録選手</h3>
 <div class="table-wrap"><table aria-label="HOME登録選手">
-<thead><tr><th class="number-cell">背番号</th><th>選手名</th><th class="role-cell">位置</th><th class="role-cell">先発／控え</th><th class="delete-cell">操作</th></tr></thead>
+<thead><tr><th class="number-cell">背番号</th><th>選手名</th><th class="role-cell">位置</th><th class="number-cell">学年</th><th class="role-cell">先発／控え</th><th class="delete-cell">操作</th></tr></thead>
 <tbody id="home-rows"></tbody></table></div>
 <button id="home-add-manual" type="button" data-add="home">HOME 選手を追加</button></details>
 <h3>対戦相手（AWAY）登録選手</h3><p class="note">ここで選手を登録し、上の「対象チーム」をAWAYに切り替えてピッチに割り当てます。</p>
 <div class="table-wrap"><table aria-label="AWAY登録選手">
-<thead><tr><th class="number-cell">背番号</th><th>選手名</th><th class="role-cell">位置</th><th class="role-cell">先発／控え</th><th class="delete-cell">操作</th></tr></thead>
+<thead><tr><th class="number-cell">背番号</th><th>選手名</th><th class="role-cell">位置</th><th class="number-cell">学年</th><th class="role-cell">先発／控え</th><th class="delete-cell">操作</th></tr></thead>
 <tbody id="away-rows"></tbody></table></div>
 <button type="button" data-add="away">AWAY 選手を追加</button>
 <p class="note">Tabキーで次の項目へ移動できます。下書きは自動保存されます。未登録の行を残さないよう、不要な空行は削除してください。</p>
@@ -155,6 +158,9 @@ input[aria-invalid="true"]{outline:2px solid #b3261e}
 <p>ルームID：<span id="room"></span></p>
 <p class="note">操作画面は1つだけ使用してください。別の試合には別のルームIDを使用します。</p>
 </main>
+
+
+
 
 
 
@@ -315,7 +321,7 @@ input[aria-invalid="true"]{outline:2px solid #b3261e}
       : ['scoreboard','team-home-label','popup-position-label','popup-in-position'];
     if (required.some(id=>!document.getElementById(id)))
       throw Error('HTMLの内容がこの版と一致しません。正しいファイルをアップロードしてください');
-    const files = control ? ['lineup_design.js','roster_design.js','design.js'] : ['design.js'];
+    const files = control ? ['formation_design.js','lineup_design.js','roster_design.js','design.js'] : ['formation_design.js','design.js'];
     // 全ファイルの検証が済むまでアプリを初期化しない。
     const sources = await Promise.all(files.map(file=>verifiedSource(file,latest)));
     backup(latest);

@@ -1,12 +1,13 @@
 {
   "schemaVersion": 1,
   "hashFormat": "utf8-lf-trim-end",
-  "release": "20261121.7",
+  "release": "20261121.8",
   "files": {
-    "control_design.html": "7c691dcb900171664c60c37e4974a87998228f10da656dd14c67bf9abcad3712",
-    "display_design.html": "604073bd03d92a1743f6f83bad582bb7c529f6cb9ffffb4130550012feee8408",
-    "design.js": "b5b2fb235993d487c4b7ba66de08154339318c4e5ac705626b2520b3e6237369",
-    "roster_design.js": "87055f33d02bdda2779da7bc2217143cc4df186c9ca37438bb9dfbb5ec01edb9",
-    "lineup_design.js": "91bcdce84a09f085d45e3d2208983c4b097b79a5cdb58cf8c25a38c1ef22eca4"
+    "control_design.html": "969ae84ada4001c910ae12d4eec62e5ecb5448d798a6751f958d33f946697226",
+    "display_design.html": "d2c57897e203111a6318b598672b48a3ef465bed9dc44cd2cf01daee5f0dc5a7",
+    "design.js": "e1222d83e13b5ca9d2f864aaa02fc1d93d7a2b888c6553b17f8c7f89cf10eb1a",
+    "roster_design.js": "29c039cef35b022d96211711bdd92324019a197daa08087e5137dec884aa824a",
+    "lineup_design.js": "30e3cc34bf2a60a0d3c904c29538aa254c713cd9681fcfe903fb17bb698f9a2a",
+    "formation_design.js": "225d0d2b03c19b43e29e25cfd24c7606f3f32c8c35f47a880ac3a39312f74962"
   }
 }

@@ -25,7 +25,7 @@
           throw Error('選手情報の形式が不正です');
         return {
           id: typeof player.id === 'string' && player.id ? player.id : crypto.randomUUID(),
-          number: String(player.number), name: player.name, position: player.position === undefined ? '' : player.position, starter: player.starter, ...(player.profile === undefined ? {} : { profile: copy(player.profile) })
+          number: String(player.number), name: player.name, position: player.position === undefined ? '' : player.position, starter: player.starter, ...(player.year === undefined ? {} : { year: player.year }), ...(player.profile === undefined ? {} : { profile: copy(player.profile) })
         };
       }) };
     }
@@ -49,6 +49,7 @@
         if (!/^\d{1,3}$/.test(number)) row.push('背番号は0〜999の整数');
         if (!player.name.trim() || player.name.length > 80) row.push('選手名を80文字以内で入力');
         if (!['', 'FW', 'MF', 'DF', 'GK'].includes(player.position)) row.push('ポジションはFW/MF/DF/GK');
+        if(player.year !== undefined && (typeof player.year !== 'string' || player.year.length>20)) row.push('学年は20文字以内');
         if (!player.id || player.id.length > 80 || ids.has(player.id)) row.push('選手IDが重複しています');
         ids.add(player.id);
         errors[side][index] = row;
@@ -75,7 +76,7 @@
       result[side].shortName = result[side].shortName.trim();
       result[side].players.forEach(player => {
         player.number = Number(normalize(player.number));
-        player.name = player.name.trim();
+        player.name = player.name.trim(); if(player.year !== undefined) player.year=player.year.trim();
       });
     }
     return result;
@@ -87,6 +88,7 @@
       (saved ? '下書き保存済み' : '下書きを保存できません') +
       (changed ? '・未確定の変更があります' : '・確定内容と一致しています') +
       '（HOME ' + draft.home.players.length + '名 / AWAY ' + draft.away.players.length + '名）';
+    if($('current-lineup-state')) $('current-lineup-state').textContent=$('roster-status').textContent;
   }
 
   function persist() {
@@ -137,6 +139,8 @@
         position.add(new Option('未設定', ''));
         for (const value of ['FW', 'MF', 'DF', 'GK']) position.add(new Option(value, value));
         position.value = player.position; positionCell.append(position);
+        const yearCell = row.insertCell(),year=document.createElement('input');
+        year.type='text';year.maxLength=20;year.placeholder='例：3年';year.value=player.year??player.profile?.year??'';year.setAttribute('aria-label',side+' '+(index+1)+'行目 学年');yearCell.append(year);
         const roleCell = row.insertCell();
         const role = document.createElement('select');
         role.setAttribute('aria-label', side + ' ' + (index + 1) + '行目 先発・控え');
@@ -153,10 +157,11 @@
         const change = () => {
           player.number = number.value; player.name = name.value;
           player.starter = role.value === 'true'; player.position = position.value;
+          if(player.year !== undefined || year.value !== (player.profile?.year||'')) player.year=year.value;
           if(draft[side].lineup) window.LineupEditor.reconcile(draft[side]);
           role.value=String(player.starter); persist(); markErrors(); window.LineupEditor.render(draft);
         };
-        number.oninput = change; name.oninput = change; role.onchange = change; position.onchange = change;
+        number.oninput = change; name.oninput = change; role.onchange = change; position.onchange = change; year.oninput=change;
       });
     }
     markErrors(); status(); window.LineupEditor?.render(draft);
@@ -320,6 +325,15 @@
           lastSavedDraft = serialized;
         }
       }
+    },
+    hasChanges() { return !!draft && JSON.stringify(draft)!==JSON.stringify(confirmed); },
+    applySubstitution(side,outId,inId,registration) {
+      const changed=draft&&JSON.stringify(draft)!==JSON.stringify(confirmed);confirmed=toDraft(registration);
+      if(!changed){draft=copy(confirmed);draw();persist();return true;}
+      const next=copy(draft),team=next[side],line=window.LineupModel.current(team),out=line.slots.find(s=>s.playerId===outId);
+      if(!out||line.slots.some(s=>s.playerId===inId)){status();message('確定済み配置は交代しました。未確定の別編集があるため下書きは変更していません');return false;}
+      if(!team.players.some(p=>p.id===inId)){const incoming=confirmed[side].players.find(p=>p.id===inId);if(!incoming||team.players.length>=100){status();return false;}team.players.push(copy(incoming));}
+      out.playerId=inId;team.lineup=line;window.LineupModel.sync(team);draft=next;draw();persist();return true;
     },
     value() {
       markErrors();
